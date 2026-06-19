@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+
+{% block title %}Tasks{% endblock %}
+{% block page_title %}Tasks Board{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px;">
+    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+        {% if current_user.role == 'Team Lead' %}
+        <button class="btn btn-primary" onclick="openModal('add-task-modal')"><i class="fa-solid fa-plus"></i> New Task</button>
+        {% endif %}
+        
+        <!-- Sort Dropdown -->
+        <div style="position: relative; display: inline-block;">
+            <button class="btn btn-outline" onclick="toggleDropdown('sort-dropdown')">
+                <i class="fa-solid fa-sliders"></i> Sort: {{ current_sort|capitalize|replace('_', ' ') }}
+            </button>
+            <div id="sort-dropdown" class="dropdown-content hidden" style="position: absolute; top: 100%; left: 0; background: white; border: 1px solid var(--border-color); border-radius: 8px; min-width: 150px; z-index: 100; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+                <a href="{{ url_for('tasks', sort='priority', view=current_view, **filters) }}">Priority</a>
+                <a href="{{ url_for('tasks', sort='due_date', view=current_view, **filters) }}">Due Date</a>
+                <a href="{{ url_for('tasks', sort='status', view=current_view, **filters) }}">Status</a>
+                <a href="{{ url_for('tasks', sort='newest', view=current_view, **filters) }}">Newest</a>
+                <a href="{{ url_for('tasks', sort='oldest', view=current_view, **filters) }}">Oldest</a>
+            </div>
+        </div>
+
+        <!-- Filter Dropdown -->
+        <div style="position: relative; display: inline-block;">
+            <button class="btn btn-outline" onclick="toggleDropdown('filter-dropdown')">
+                <i class="fa-solid fa-filter"></i> Filters
+            </button>
+            <div id="filter-dropdown" class="dropdown-content hidden" style="position: absolute; top: 100%; left: 0; background: white; border: 1px solid var(--border-color); border-radius: 8px; min-width: 200px; padding: 12px; z-index: 100; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+                <form action="/tasks" method="GET">
+                    <input type="hidden" name="sort" value="{{ current_sort }}">
+                    <input type="hidden" name="view" value="{{ current_view }}">
+                    
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label" style="font-size: 12px;">Member</label>
+                        <select name="member" class="form-control" style="height: 32px; font-size: 12px;">
+                            <option value="">All Members</option>
+                            {% for m in team_members %}
+                            <option value="{{ m.id }}" {% if filters.member == m.id|string %}selected{% endif %}>{{ m.full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label class="form-label" style="font-size: 12px;">Priority</label>
+                        <select name="priority" class="form-control" style="height: 32px; font-size: 12px;">
+                            <option value="">All Priorities</option>
+                            <option value="Low" {% if filters.priority == 'Low' %}selected{% endif %}>Low</option>
+                            <option value="Medium" {% if filters.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                            <option value="High" {% if filters.priority == 'High' %}selected{% endif %}>High</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%; font-size: 12px; padding: 6px;">Apply Filters</button>
+                    <a href="/tasks" class="btn btn-outline" style="width: 100%; font-size: 12px; padding: 6px; margin-top: 8px; display: block; text-align: center; text-decoration: none;">Clear All</a>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Toggle -->
+    <div style="display: flex; align-items: center; gap: 16px;">
+        <div style="background: #fff; border: 1px solid var(--border-color); border-radius: 10px; padding: 4px; display: flex;">
+            <a href="{{ url_for('tasks', view='board', sort=current_sort, **filters) }}" 
+               style="padding: 6px 12px; border-radius: 8px; background: {% if current_view == 'board' %}var(--primary-light){% else %}transparent{% endif %}; color: {% if current_view == 'board' %}var(--primary-color){% else %}var(--text-muted){% endif %}; font-size: 14px; text-decoration: none;">
+                <i class="fa-solid fa-table-columns"></i> Board
+            </a>
+            <a href="{{ url_for('tasks', view='list', sort=current_sort, **filters) }}" 
+               style="padding: 6px 12px; border-radius: 8px; background: {% if current_view == 'list' %}var(--primary-light){% else %}transparent{% endif %}; color: {% if current_view == 'list' %}var(--primary-color){% else %}var(--text-muted){% endif %}; font-size: 14px; text-decoration: none;">
+                <i class="fa-solid fa-list-ul"></i> List
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hidden { display: none !important; }
+    .dropdown-content a { display: block; padding: 10px 16px; color: var(--text-main); text-decoration: none; font-size: 14px; }
+    .dropdown-content a:hover { background-color: #f8fafc; }
+    .task-actions { position: relative; }
+    .task-menu { position: absolute; right: 0; top: 100%; background: white; border: 1px solid var(--border-color); border-radius: 8px; z-index: 10; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); min-width: 150px; }
+    .task-menu button, .task-menu a { display: block; width: 100%; text-align: left; padding: 8px 12px; font-size: 13px; color: var(--text-main); background: none; border: none; cursor: pointer; text-decoration: none; }
+    .task-menu button:hover, .task-menu a:hover { background-color: #f1f5f9; }
+    
+    .list-view-table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm); }
+    .list-view-table th { text-align: left; padding: 16px; background: #f8fafc; font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
+    .list-view-table td { padding: 16px; border-bottom: 1px solid var(--border-color); font-size: 14px; }
+    .list-view-table tr:hover { background: #f1f5f9; }
+
+    .btn-approve { background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .btn-approve:hover { background-color: #bbf7d0; }
+    .btn-reject { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .btn-reject:hover { background-color: #fecaca; }
+</style>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div style="padding: 12px; margin-bottom: 20px; border-radius: 8px; background-color: {% if category == 'success' %}#dcfce7{% else %}#fee2e2{% endif %}; color: {% if category == 'success' %}#166534{% else %}#991b1b{% endif %}; font-size: 14px; font-weight: 600;">
+        {{ message }}
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+{% if current_view == 'board' %}
+<div class="kanban-board">
+    {% for col_name, col_tasks, col_color, col_bg in [
+        ('Todo', todo, '#94a3b8', '#f1f5f9'),
+        ('In Progress', in_progress, '#3b82f6', '#eff6ff'),
+        ('In Review', in_review, '#f59e0b', '#fffbeb'),
+        ('Done', done, '#10b981', '#f0fdf4')
+    ] %}
+    <div class="kanban-column" style="background-color: {{ col_bg }}; min-height: 500px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h4 style="font-size: 16px; color: var(--text-main); font-weight: 800;">{{ col_name|upper }}</h4>
+            <span style="background: #ffffff; color: var(--text-main); padding: 2px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; border: 1px solid var(--border-color);">{{ col_tasks|length }}</span>
+        </div>
+        
+        <div class="tasks-container" data-status="{{ col_name }}" style="min-height: 400px;">
+            {% for task in col_tasks %}
+            <div class="card task-card" data-id="{{ task.id }}" style="padding: 24px; border-top: 4px solid {{ col_color }}; {% if col_name == 'Done' %}opacity: 0.7;{% endif %} margin-bottom: 16px; cursor: pointer; position: relative;" onclick="if(!event.target.closest('.task-actions, .workflow-btns')) location.href='/task/{{ task.id }}'">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <span class="badge badge-{{ task.priority|lower }}">{{ task.priority }}</span>
+                    <div class="task-actions">
+                        <button onclick="toggleDropdown('task-menu-{{ task.id }}')" style="background: none; color: var(--text-muted); padding: 4px;"><i class="fa-solid fa-ellipsis"></i></button>
+                        <div id="task-menu-{{ task.id }}" class="task-menu hidden">
+                            <a href="/task/{{ task.id }}"><i class="fa-solid fa-eye"></i> View Details</a>
+                            {% if current_user.role == 'Team Lead' %}
+                            <button onclick="editTask({{ task.id }})"><i class="fa-solid fa-pen-to-square"></i> Edit Task</button>
+                            <hr style="margin: 4px 0; border: 0; border-top: 1px solid #f1f5f9;">
+                            <a href="/tasks/delete/{{ task.id }}" style="color: var(--danger-color);" onclick="return confirm('Are you sure?')"><i class="fa-solid fa-trash"></i> Delete</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <h5 style="font-size: 17px; margin-bottom: 12px; font-weight: 700; color: var(--text-main);">{{ task.title }}</h5>
+                <p class="text-muted" style="font-size: 13px; margin-bottom: 20px; line-height: 1.6;">{{ task.description|truncate(70) }}</p>
+                
+                <!-- Workflow Buttons -->
+                <div class="workflow-btns" style="margin-bottom: 16px; display: flex; gap: 8px;">
+                    {% if task.status == 'Todo' and task.assigned_to == current_user.id %}
+                        <a href="/tasks/move/{{ task.id }}/In Progress" class="btn btn-outline btn-sm" style="flex: 1; font-size: 11px; padding: 6px; text-decoration: none; text-align: center;">Start Work</a>
+                    {% elif task.status == 'In Progress' and task.assigned_to == current_user.id %}
+                        <a href="/tasks/move/{{ task.id }}/In Review" class="btn btn-primary btn-sm" style="flex: 1; font-size: 11px; padding: 6px; text-decoration: none; text-align: center;">Submit Review</a>
+                    {% elif task.status == 'In Review' and current_user.role == 'Team Lead' %}
+                        <a href="/tasks/move/{{ task.id }}/Done?approve=1" class="btn btn-approve btn-sm" style="flex: 1; font-size: 11px; padding: 6px; text-decoration: none; text-align: center;"><i class="fa-solid fa-check"></i> Approve</a>
+                        <a href="/tasks/move/{{ task.id }}/In Progress?reject=1" class="btn btn-reject btn-sm" style="flex: 1; font-size: 11px; padding: 6px; text-decoration: none; text-align: center;"><i class="fa-solid fa-rotate-left"></i> Send Back</a>
+                    {% endif %}
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 16px; border-top: 1px solid #f1f5f9;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <img src="https://ui-avatars.com/api/?name={{ task.assignee_rel.full_name if task.assignee_rel else 'Unassigned' }}&background=2563eb&color=fff" class="avatar" style="width: 28px; height: 28px; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                        <span style="font-size: 12px; font-weight: 700; color: var(--text-main);">{{ task.assignee_rel.full_name.split(' ')[0] if task.assignee_rel else 'Unassigned' }}</span>
+                    </div>
+                    <div class="text-muted" style="font-size: 11px; font-weight: 800;">
+                        {% if task.due_date %}
+                        <i class="fa-regular fa-calendar-check" style="color: var(--primary-color);"></i> {{ task.due_date.strftime('%b %d') }}
+                        {% else %}
+                        <i class="fa-regular fa-calendar"></i> {{ task.created_at.strftime('%b %d') }}
+                        {% endif %}
+                        {% if task.status == 'In Review' and current_user.role == 'Team Lead' %}
+                        <div style="display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9;">
+                            <a href="/tasks/move/{{ task.id }}/Done" class="btn btn-primary" style="flex: 1; padding: 6px; font-size: 11px; background: #10b981;"><i class="fa-solid fa-check"></i> Approve</a>
+                            <a href="/tasks/move/{{ task.id }}/In Progress" class="btn btn-outline" style="flex: 1; padding: 6px; font-size: 11px;"><i class="fa-solid fa-rotate-left"></i> Send Back</a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            {% if not col_tasks %}
+            <div style="border: 2px dashed #e2e8f0; border-radius: 12px; padding: 20px; text-align: center; color: var(--text-muted); font-size: 13px;">No tasks</div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card" style="padding: 0; overflow: hidden; border: 1px solid var(--border-color);">
+    <table class="list-view-table">
+        <thead>
+            <tr>
+                <th>Task Name</th>
+                <th>Assigned Member</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Due Date</th>
+                <th style="width: 50px;"></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for task in all_tasks %}
+            <tr onclick="if(!event.target.closest('.task-actions')) location.href='/task/{{ task.id }}'" style="cursor: pointer;">
+                <td>
+                    <div style="font-weight: 800; color: var(--text-main); margin-bottom: 4px;">{{ task.title }}</div>
+                    <div class="text-muted" style="font-size: 12px;">{{ task.description|truncate(60) }}</div>
+                </td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="https://ui-avatars.com/api/?name={{ task.assignee_rel.full_name if task.assignee_rel else 'Unassigned' }}&background=2563eb&color=fff" class="avatar" style="width: 32px; height: 32px; border: 2px solid #fff; box-shadow: var(--shadow-sm);">
+                        <div style="font-weight: 600; font-size: 13px;">{{ task.assignee_rel.full_name if task.assignee_rel else 'Unassigned' }}</div>
+                    </div>
+                </td>
+                <td><span class="badge badge-{{ task.priority|lower }}">{{ task.priority }}</span></td>
+                <td>
+                    {% if task.status == 'Todo' %}
+                    <span style="color: #64748b; font-weight: 800; font-size: 13px;"><i class="fa-solid fa-circle-dot"></i> TODO</span>
+                    {% elif task.status == 'In Progress' %}
+                    <span style="color: #2563eb; font-weight: 800; font-size: 13px;"><i class="fa-solid fa-spinner fa-spin-pulse"></i> IN PROGRESS</span>
+                    {% elif task.status == 'In Review' %}
+                    <span style="color: #d97706; font-weight: 800; font-size: 13px;"><i class="fa-solid fa-magnifying-glass"></i> IN REVIEW</span>
+                    {% else %}
+                    <span style="color: #059669; font-weight: 800; font-size: 13px;"><i class="fa-solid fa-check-double"></i> DONE</span>
+                    {% endif %}
+                </td>
+                <td class="text-muted" style="font-weight: 700; font-size: 13px;">{{ task.due_date.strftime('%b %d, %Y') if task.due_date else 'No Date' }}</td>
+                <td>
+                    <div class="task-actions">
+                        <button onclick="toggleDropdown('task-menu-list-{{ task.id }}')" style="background: none; color: var(--text-muted); padding: 8px;"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                        <div id="task-menu-list-{{ task.id }}" class="task-menu hidden">
+                            <a href="/task/{{ task.id }}"><i class="fa-solid fa-eye"></i> View Details</a>
+                            {% if current_user.role == 'Team Lead' %}
+                            <button onclick="editTask({{ task.id }})"><i class="fa-solid fa-pen-to-square"></i> Edit Task</button>
+                            <a href="/tasks/delete/{{ task.id }}" style="color: var(--danger-color);" onclick="return confirm('Are you sure?')"><i class="fa-solid fa-trash"></i> Delete</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not all_tasks %}
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 60px; color: var(--text-muted); font-size: 15px;">No tasks found matching your filters.</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Add Task Modal -->
+<div id="add-task-modal" class="modal-overlay hidden">
+    <div class="card modal-content" style="max-width: 550px; padding: 40px;">
+        <button onclick="closeModal('add-task-modal')" style="position: absolute; right: 24px; top: 24px; font-size: 24px; color: var(--text-muted); background: none; border: none; cursor: pointer;">&times;</button>
+        <h3 class="font-bold" style="margin-bottom: 32px; font-size: 24px;">Create New Task</h3>
+        <form action="/tasks/add" method="POST">
+            <div class="form-group">
+                <label class="form-label">Task Name</label>
+                <input type="text" name="title" class="form-control" placeholder="e.g. Implement User Authentication" required style="height: 52px; font-size: 16px;">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea name="description" class="form-control" rows="4" placeholder="Briefly describe the task objectives..." style="font-size: 15px; padding: 16px;"></textarea>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                <div class="form-group">
+                    <label class="form-label">Priority</label>
+                    <select name="priority" class="form-control" style="height: 52px;">
+                        <option value="Low">Low</option>
+                        <option value="Medium" selected>Medium</option>
+                        <option value="High">High</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" name="due_date" class="form-control" style="height: 52px;">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assign To Member</label>
+                <select name="assigned_to" class="form-control" style="height: 52px;" required>
+                    <option value="" disabled selected>Select a team member</option>
+                    {% for m in team_members %}
+                    <option value="{{ m.id }}">{{ m.full_name }} ({{ m.role }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 24px; height: 56px; font-size: 16px; font-weight: 800;">Create Task</button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Task Modal (Only for Team Lead) -->
+<div id="edit-task-modal" class="modal-overlay hidden">
+    <div class="card modal-content" style="max-width: 550px; padding: 40px;">
+        <button onclick="closeModal('edit-task-modal')" style="position: absolute; right: 24px; top: 24px; font-size: 24px; color: var(--text-muted); background: none; border: none; cursor: pointer;">&times;</button>
+        <h3 id="modal-title" class="font-bold" style="margin-bottom: 32px; font-size: 24px;">Edit Task Details</h3>
+        <form id="edit-task-form" action="" method="POST">
+            <div class="form-group">
+                <label class="form-label">Task Name</label>
+                <input type="text" id="edit-title" name="title" class="form-control" required style="height: 52px;">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea id="edit-description" name="description" class="form-control" rows="4" style="font-size: 15px;"></textarea>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                <div class="form-group">
+                    <label class="form-label">Priority</label>
+                    <select id="edit-priority" name="priority" class="form-control" style="height: 52px;">
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" id="edit-due-date" name="due_date" class="form-control" style="height: 52px;">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assigned Member</label>
+                <select id="edit-assigned-to" name="assigned_to" class="form-control" style="height: 52px;">
+                    {% for m in team_members %}
+                    <option value="{{ m.id }}">{{ m.full_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Current Status</label>
+                <select id="edit-status" name="status" class="form-control" style="height: 52px;">
+                    <option value="Todo">TODO</option>
+                    <option value="In Progress">IN PROGRESS</option>
+                    <option value="In Review">IN REVIEW</option>
+                    <option value="Done">DONE</option>
+                </select>
+            </div>
+            <div style="display: flex; gap: 16px; margin-top: 32px;">
+                <button type="submit" id="save-btn" class="btn btn-primary" style="flex: 1; height: 56px; font-weight: 800;">Update Task</button>
+                <button type="button" onclick="closeModal('edit-task-modal')" class="btn btn-outline" style="flex: 1; height: 56px; font-weight: 800;">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+window.editTask = (id) => {
+    fetch(`/tasks/api/${id}`)
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('modal-title').innerText = 'Edit Task Details';
+            document.getElementById('edit-title').value = data.title;
+            document.getElementById('edit-description').value = data.description;
+            document.getElementById('edit-priority').value = data.priority;
+            document.getElementById('edit-status').value = data.status;
+            
+            if (data.assigned_to_id) document.getElementById('edit-assigned-to').value = data.assigned_to_id;
+            if (data.due_date) document.getElementById('edit-due-date').value = data.due_date;
+            
+            document.getElementById('edit-task-form').action = `/tasks/edit/${id}`;
+            openModal('edit-task-modal');
+        });
+};
+</script>
+{% endblock %}

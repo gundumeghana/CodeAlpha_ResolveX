@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResolveX - Login</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+</head>
+<body>
+    <div class="login-page">
+        <!-- Hero Section / Landing Section -->
+        <div class="login-left">
+            <div style="text-align: center; max-width: 540px;">
+                <div style="font-size: 96px; margin-bottom: 40px; color: #60a5fa;">
+                    <i class="fa-solid fa-rocket"></i>
+                </div>
+                <h1 style="font-size: 72px; margin-bottom: 24px; color: #ffffff;">ResolveX</h1>
+                <p style="font-size: 22px; line-height: 1.6; opacity: 0.9; margin-bottom: 64px; font-family: 'Inter', sans-serif; font-weight: 300;">
+                    The all-in-one platform for college project teams to manage tasks, track individual contributions, and resolve conflicts with a community-driven voting system.
+                </p>
+                
+                <div style="display: flex; justify-content: center; gap: 48px;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 900; font-family: 'Playfair Display', serif;">500+</div>
+                        <div style="font-size: 13px; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px;">Active Teams</div>
+                    </div>
+                    <div style="width: 1px; background: rgba(255,255,255,0.2);"></div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 900; font-family: 'Playfair Display', serif;">10k+</div>
+                        <div style="font-size: 13px; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px;">Tasks Managed</div>
+                    </div>
+                    <div style="width: 1px; background: rgba(255,255,255,0.2);"></div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 900; font-family: 'Playfair Display', serif;">99%</div>
+                        <div style="font-size: 13px; font-weight: 700; opacity: 0.7; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px;">Success Rate</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Form Section -->
+        <div class="login-right">
+            <div class="login-card">
+                <div style="margin-bottom: 48px;">
+                    <h2 style="font-size: 44px; margin-bottom: 12px; color: var(--text-main);">Welcome back</h2>
+                    <p class="text-muted" style="font-size: 16px; font-weight: 500;">Please enter your details to sign in to your dashboard.</p>
+                </div>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}
+                    {% for category, message in messages %}
+                      <div style="padding: 16px; margin-bottom: 24px; border-radius: 12px; background: {% if category == 'danger' %}#fee2e2{% else %}#dcfce7{% endif %}; color: {% if category == 'danger' %}#991b1b{% else %}#166534{% endif %}; font-size: 14px; font-weight: 700;">
+                        {{ message }}
+                      </div>
+                    {% endfor %}
+                  {% endif %}
+                {% endwith %}
+
+                <form action="/login" method="POST">
+                    <div class="form-group">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" name="email" class="form-control" placeholder="Enter your college email" required>
+                    </div>
+                    <div class="form-group">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <label class="form-label" style="margin-bottom: 0;">Password</label>
+                            <a href="#" style="font-size: 13px; font-weight: 800; color: var(--primary-color);">Forgot password?</a>
+                        </div>
+                        <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Team Code <span style="font-weight: 400; color: var(--text-muted);">(Optional)</span></label>
+                        <input type="text" name="team_code" class="form-control" placeholder="e.g. AB1234">
+                    </div>
+
+                    <div style="margin-bottom: 40px; display: flex; align-items: center; gap: 12px;">
+                        <input type="checkbox" id="remember" style="width: 20px; height: 20px; cursor: pointer;">
+                        <label for="remember" style="font-size: 14px; font-weight: 600; color: var(--text-muted); cursor: pointer;">Remember me for 30 days</label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%; height: 56px; font-size: 16px; border-radius: 14px;">
+                        Sign In <i class="fa-solid fa-arrow-right" style="margin-left: 12px;"></i>
+                    </button>
+                </form>
+
+                <div style="margin-top: 48px; text-align: center; font-size: 15px; font-weight: 600;">
+                    <span class="text-muted">Don't have an account?</span>
+                    <a href="/register" style="color: var(--primary-color); margin-left: 8px; font-weight: 800;">Sign up for free</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

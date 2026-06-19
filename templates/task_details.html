@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}Task Details{% endblock %}
+{% block page_title %}Task: {{ task.title }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px;">
+    <a href="/tasks" class="btn btn-outline" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-arrow-left"></i> Back to Board
+    </a>
+</div>
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 32px; align-items: start;">
+    <!-- Left Column: Details & Comments -->
+    <div style="display: flex; flex-direction: column; gap: 32px;">
+        <div class="card" style="padding: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+                <h1 style="font-size: 24px; color: var(--text-main); margin: 0;">{{ task.title }}</h1>
+                <span class="badge badge-{{ task.priority|lower }}" style="font-size: 14px; padding: 6px 16px;">{{ task.priority }}</span>
+            </div>
+            
+            <div style="margin-bottom: 32px;">
+                <h4 style="font-size: 14px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px; font-weight: 700;">Description</h4>
+                <p style="font-size: 16px; line-height: 1.8; color: var(--text-main); white-space: pre-wrap;">{{ task.description or 'No description provided.' }}</p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 24px; border-top: 1px solid var(--border-color);">
+                <div>
+                    <h4 style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; font-weight: 700;">Assigned To</h4>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <img src="https://ui-avatars.com/api/?name={{ task.assignee_rel.full_name if task.assignee_rel else 'Unassigned' }}&background=2563eb&color=fff" class="avatar" style="width: 40px; height: 40px;">
+                        <div>
+                            <div style="font-weight: 700; color: var(--text-main);">{{ task.assignee_rel.full_name if task.assignee_rel else 'Unassigned' }}</div>
+                            <div style="font-size: 12px; color: var(--text-muted);">{{ task.assignee_rel.role if task.assignee_rel else 'Team Member' }}</div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h4 style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; font-weight: 700;">Due Date</h4>
+                    <div style="display: flex; align-items: center; gap: 12px; color: var(--text-main); font-weight: 700;">
+                        <i class="fa-regular fa-calendar-days" style="font-size: 20px; color: var(--primary-color);"></i>
+                        <span>{{ task.due_date.strftime('%B %d, %Y') if task.due_date else 'No due date set' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comments Section -->
+        <div class="card" style="padding: 32px;">
+            <h3 style="font-size: 18px; margin-bottom: 24px;"><i class="fa-regular fa-comments"></i> Discussion</h3>
+            
+            <form action="/task/{{ task.id }}/comment/add" method="POST" style="margin-bottom: 32px;">
+                <div class="form-group">
+                    <textarea name="content" class="form-control" rows="3" placeholder="Add a comment..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top: 8px;">Post Comment</button>
+            </form>
+
+            <div style="display: flex; flex-direction: column; gap: 24px;">
+                {% for comment in task.comments|sort(attribute='created_at', reverse=True) %}
+                <div style="display: flex; gap: 16px;">
+                    <img src="https://ui-avatars.com/api/?name={{ comment.user.full_name }}&background=random" class="avatar" style="width: 36px; height: 36px;">
+                    <div style="flex: 1; background: #f8fafc; padding: 16px; border-radius: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <span style="font-weight: 700; color: var(--text-main);">{{ comment.user.full_name }}</span>
+                            <span style="font-size: 12px; color: var(--text-muted);">{{ comment.created_at.strftime('%b %d, %H:%M') }}</span>
+                        </div>
+                        <p style="font-size: 14px; color: var(--text-main); line-height: 1.5;">{{ comment.content }}</p>
+                        
+                        {% if comment.user_id == current_user.id %}
+                        <div style="display: flex; gap: 12px; margin-top: 12px; font-size: 12px;">
+                            <button onclick="showEditComment({{ comment.id }})" style="background: none; border: none; color: var(--primary-color); cursor: pointer; padding: 0;">Edit</button>
+                            <form action="/task/comment/delete/{{ comment.id }}" method="POST" style="display: inline;">
+                                <button type="submit" style="background: none; border: none; color: var(--danger-color); cursor: pointer; padding: 0;" onclick="return confirm('Delete this comment?')">Delete</button>
+                            </form>
+                        </div>
+                        <div id="edit-comment-{{ comment.id }}" class="hidden" style="margin-top: 12px;">
+                            <form action="/task/comment/edit/{{ comment.id }}" method="POST">
+                                <textarea name="content" class="form-control" rows="2">{{ comment.content }}</textarea>
+                                <div style="display: flex; gap: 8px; margin-top: 8px;">
+                                    <button type="submit" class="btn btn-primary btn-sm" style="padding: 4px 12px; font-size: 12px;">Update</button>
+                                    <button type="button" onclick="hideEditComment({{ comment.id }})" class="btn btn-outline btn-sm" style="padding: 4px 12px; font-size: 12px;">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+                {% if not task.comments %}
+                <div style="text-align: center; color: var(--text-muted); padding: 20px;">No comments yet. Start the conversation!</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Status & Timeline -->
+    <div style="display: flex; flex-direction: column; gap: 32px;">
+        <div class="card" style="padding: 24px;">
+            <h4 style="font-size: 14px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 16px; font-weight: 700;">Status</h4>
+            <div style="padding: 12px; border-radius: 8px; background: #f1f5f9; text-align: center; margin-bottom: 20px;">
+                {% if task.status == 'Todo' %}
+                <span style="color: #64748b; font-weight: 800; font-size: 18px;"><i class="fa-solid fa-circle-dot"></i> {{ task.status }}</span>
+                {% elif task.status == 'In Progress' %}
+                <span style="color: #2563eb; font-weight: 800; font-size: 18px;"><i class="fa-solid fa-spinner fa-spin-pulse"></i> {{ task.status }}</span>
+                {% elif task.status == 'In Review' %}
+                <span style="color: #d97706; font-weight: 800; font-size: 18px;"><i class="fa-solid fa-magnifying-glass"></i> {{ task.status }}</span>
+                {% else %}
+                <span style="color: #059669; font-weight: 800; font-size: 18px;"><i class="fa-solid fa-check-double"></i> {{ task.status }}</span>
+                {% endif %}
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                {% if task.status == 'In Review' and current_user.role == 'Team Lead' %}
+                <div style="display: flex; gap: 12px; margin-bottom: 8px;">
+                    <a href="/tasks/move/{{ task.id }}/Done" class="btn btn-primary" style="flex: 1; text-decoration: none; text-align: center; background: #10b981;">
+                        <i class="fa-solid fa-check"></i> Approve
+                    </a>
+                    <a href="/tasks/move/{{ task.id }}/In Progress" class="btn btn-outline" style="flex: 1; text-decoration: none; text-align: center;">
+                        <i class="fa-solid fa-rotate-left"></i> Send Back
+                    </a>
+                </div>
+                {% endif %}
+                
+                {% set status_order = {'Todo': 1, 'In Progress': 2, 'In Review': 3, 'Done': 4} %}
+                {% set current_val = status_order[task.status] %}
+                
+                {% for status in ['Todo', 'In Progress', 'In Review', 'Done'] %}
+                    {% set new_val = status_order[status] %}
+                    {% if status != task.status and (new_val == current_val + 1 or new_val == current_val - 1) %}
+                        {% if current_user.role == 'Team Lead' or task.assigned_to == current_user.id %}
+                        <a href="/tasks/move/{{ task.id }}/{{ status }}" class="btn btn-outline" style="text-decoration: none; text-align: center;">
+                            Move to {{ status }}
+                        </a>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card" style="padding: 24px;">
+            <h4 style="font-size: 14px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 20px; font-weight: 700;">Activity Timeline</h4>
+            <div style="display: flex; flex-direction: column; gap: 20px; position: relative;">
+                <div style="position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: #e2e8f0; z-index: 1;"></div>
+                {% for activity in task.activities|sort(attribute='created_at', reverse=True) %}
+                <div style="display: flex; gap: 16px; position: relative; z-index: 2;">
+                    <div style="width: 16px; height: 16px; border-radius: 50%; background: var(--primary-color); border: 3px solid #fff;"></div>
+                    <div style="flex: 1;">
+                        <div style="font-size: 13px; color: var(--text-main); line-height: 1.4;">
+                            <strong>{{ activity.user.full_name }}</strong> {{ activity.action }}
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">{{ activity.created_at.strftime('%b %d, %H:%M') }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showEditComment(id) {
+    document.getElementById(`edit-comment-${id}`).classList.remove('hidden');
+}
+function hideEditComment(id) {
+    document.getElementById(`edit-comment-${id}`).classList.add('hidden');
+}
+</script>
+{% endblock %}

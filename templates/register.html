@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResolveX - Onboarding</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+</head>
+<body>
+    <div class="login-page">
+        <div class="login-left">
+            <div style="text-align: center; max-width: 540px;">
+                <div style="font-size: 96px; margin-bottom: 40px; color: #60a5fa;">
+                    <i class="fa-solid fa-rocket"></i>
+                </div>
+                <h1 style="font-size: 72px; margin-bottom: 24px; color: #ffffff;">Get Started</h1>
+                <p style="font-size: 22px; line-height: 1.6; opacity: 0.9; margin-bottom: 64px; font-family: 'Inter', sans-serif; font-weight: 300;">
+                    Whether you're leading a new project or joining an existing squad, ResolveX keeps your team organized and focused.
+                </p>
+            </div>
+        </div>
+
+        <div class="login-right">
+            <div class="login-card">
+                {% if action == 'choice' %}
+                    <div style="margin-bottom: 48px;">
+                        <h2 style="font-size: 40px; margin-bottom: 12px; color: var(--text-main);">Choose your path</h2>
+                        <p class="text-muted" style="font-size: 16px; font-weight: 500;">How would you like to start using ResolveX?</p>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        <a href="/register?action=create" class="card onboarding-choice" style="display: flex; align-items: center; gap: 24px; cursor: pointer; text-align: left; padding: 32px; border-width: 2px;">
+                            <div style="width: 64px; height: 64px; background: var(--primary-light); color: var(--primary-color); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 28px;">
+                                <i class="fa-solid fa-plus"></i>
+                            </div>
+                            <div>
+                                <h4 style="font-size: 20px; color: var(--text-main); margin-bottom: 4px;">Create a new team</h4>
+                                <p class="text-muted" style="font-size: 14px;">Start a fresh project and lead your team to success.</p>
+                            </div>
+                        </a>
+
+                        <a href="/register?action=join" class="card onboarding-choice" style="display: flex; align-items: center; gap: 24px; cursor: pointer; text-align: left; padding: 32px; border-width: 2px;">
+                            <div style="width: 64px; height: 64px; background: #f0fdf4; color: #15803d; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 28px;">
+                                <i class="fa-solid fa-user-group"></i>
+                            </div>
+                            <div>
+                                <h4 style="font-size: 20px; color: var(--text-main); margin-bottom: 4px;">Join existing team</h4>
+                                <p class="text-muted" style="font-size: 14px;">Enter a team code to collaborate with your peers.</p>
+                            </div>
+                        </a>
+                    </div>
+
+                {% elif action == 'create' %}
+                    <div style="margin-bottom: 40px;">
+                        <a href="/register?action=choice" class="text-primary font-bold" style="font-size: 14px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-arrow-left"></i> Back to choice
+                        </a>
+                        <h2 style="font-size: 36px; margin-bottom: 12px; color: var(--text-main);">Create a new team</h2>
+                        <p class="text-muted" style="font-size: 15px;">Lead your project with powerful tools and insights.</p>
+                    </div>
+
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                      {% if messages %}
+                        {% for category, message in messages %}
+                          <div style="padding: 14px; margin-bottom: 24px; border-radius: 12px; background: #fee2e2; color: #991b1b; font-size: 14px; font-weight: 700;">
+                            {{ message }}
+                          </div>
+                        {% endfor %}
+                      {% endif %}
+                    {% endwith %}
+
+                    <form action="/register" method="POST">
+                        <input type="hidden" name="action" value="create">
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" placeholder="John Doe" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email Address</label>
+                            <input type="email" name="email" class="form-control" placeholder="john@college.edu" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Password</label>
+                            <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                            <div class="form-group">
+                                <label class="form-label">Team Name</label>
+                                <input type="text" name="team_name" class="form-control" placeholder="e.g. Alpha Squad" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Project Name</label>
+                                <input type="text" name="project_name" class="form-control" placeholder="e.g. ResolveX" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="width: 100%; height: 56px; margin-top: 12px;">
+                            Create Team & Account <i class="fa-solid fa-rocket" style="margin-left: 12px;"></i>
+                        </button>
+                    </form>
+
+                {% elif action == 'join' %}
+                    <div style="margin-bottom: 40px;">
+                        <a href="/register?action=choice" class="text-primary font-bold" style="font-size: 14px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-arrow-left"></i> Back to choice
+                        </a>
+                        <h2 style="font-size: 36px; margin-bottom: 12px; color: var(--text-main);">Join a team</h2>
+                        <p class="text-muted" style="font-size: 15px;">Enter your code to join your teammates.</p>
+                    </div>
+
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                      {% if messages %}
+                        {% for category, message in messages %}
+                          <div style="padding: 14px; margin-bottom: 24px; border-radius: 12px; background: #fee2e2; color: #991b1b; font-size: 14px; font-weight: 700;">
+                            {{ message }}
+                          </div>
+                        {% endfor %}
+                      {% endif %}
+                    {% endwith %}
+
+                    <form action="/register" method="POST">
+                        <input type="hidden" name="action" value="join">
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" placeholder="Jane Smith" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Email Address</label>
+                            <input type="email" name="email" class="form-control" placeholder="jane@college.edu" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Password</label>
+                            <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Team Code</label>
+                            <input type="text" name="team_code" class="form-control" placeholder="Enter 6-digit code" value="{{ prefill_code }}" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="width: 100%; height: 56px; margin-top: 12px;">
+                            Join Team <i class="fa-solid fa-arrow-right" style="margin-left: 12px;"></i>
+                        </button>
+                    </form>
+                {% endif %}
+
+                <div style="margin-top: 48px; text-align: center; font-size: 15px; font-weight: 600;">
+                    <span class="text-muted">Already have an account?</span>
+                    <a href="/login" style="color: var(--primary-color); margin-left: 8px; font-weight: 800;">Sign in here</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

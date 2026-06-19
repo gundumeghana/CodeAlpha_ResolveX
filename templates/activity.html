@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Recent Activity{% endblock %}
+{% block page_title %}Recent Activity{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h3 style="font-size: 24px; margin-bottom: 32px;">Full Activity Feed</h3>
+    <div class="activity-list">
+        {% for activity in activities %}
+<div class="activity-item">
+    <div>
+        <strong>{{ activity.user }}</strong>
+        {{ activity.action }}
+
+        <div class="text-muted">
+            {{ activity.time.strftime('%d %b %Y %I:%M %p') }}
+        </div>
+    </div>
+</div>
+{% endfor %}
+    </div>
+</div>
+{% endblock %}

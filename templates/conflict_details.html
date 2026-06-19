@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}Conflict Details{% endblock %}
+{% block page_title %}Conflict Resolution{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 32px;">
+    <a href="/conflicts" class="text-muted" style="text-decoration: none; font-size: 14px; font-weight: 600;">
+        <i class="fa-solid fa-arrow-left"></i> Back to Conflicts
+    </a>
+</div>
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 32px; align-items: start;">
+    <!-- Main Content: Details & Solutions -->
+    <div style="display: flex; flex-direction: column; gap: 32px;">
+        <!-- Conflict Details Card -->
+        <div class="card" style="padding: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+                <div>
+                    <span class="badge badge-{{ conflict.severity|lower }}" style="margin-bottom: 12px;">{{ conflict.severity }} Priority</span>
+                    <h2 style="font-size: 32px; color: var(--text-main); margin-bottom: 8px;">{{ conflict.title }}</h2>
+                    <p class="text-muted" style="font-size: 14px;">
+                        Reported by <strong>{{ conflict.reporter.full_name }}</strong> on {{ conflict.created_at.strftime('%B %d, %Y') }}
+                    </p>
+                </div>
+                <span class="badge" style="padding: 8px 16px; font-size: 14px; {% if conflict.status == 'Resolved' %}background-color: #dcfce7; color: #166534;{% else %}background-color: var(--primary-light); color: var(--primary-color);{% endif %}">
+                    {{ conflict.status }}
+                </span>
+            </div>
+
+            <div style="margin-bottom: 32px;">
+                <h4 class="text-muted" style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">Issue Description</h4>
+                <p style="font-size: 16px; line-height: 1.7; color: var(--text-main); background: #f8fafc; padding: 20px; border-radius: 12px;">
+                    {{ conflict.description }}
+                </p>
+            </div>
+
+            {% if current_user.role == 'Team Lead' and conflict.status != 'Resolved' %}
+            <div style="border-top: 1px solid var(--border-color); padding-top: 24px;">
+                <a href="/conflicts/resolve/{{ conflict.id }}" class="btn btn-primary" style="background-color: var(--success-color); border-color: var(--success-color); width: fit-content;" onclick="return confirm('Are you sure you want to resolve this conflict?')">
+                    <i class="fa-solid fa-check-circle"></i> Mark as Resolved
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Solutions Section -->
+        <div class="card" style="padding: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h3 style="font-size: 24px;">Proposed Solutions</h3>
+                {% if conflict.status != 'Resolved' %}
+                <button class="btn btn-primary" onclick="openModal('add-solution-modal')" style="font-size: 13px; padding: 8px 16px;">
+                    <i class="fa-solid fa-plus"></i> Propose Solution
+                </button>
+                {% endif %}
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+                {% if not conflict.solutions %}
+                <p class="text-muted" style="text-align: center; padding: 40px; background: #f8fafc; border-radius: 12px; border: 2px dashed #e2e8f0;">
+                    No solutions proposed yet. Be the first to suggest one!
+                </p>
+                {% endif %}
+
+                {% for solution in conflict.solutions %}
+                <div style="position: relative; padding: 24px; border-radius: 16px; border: 2px solid {% if solution == best_solution %}var(--success-color){% else %}#f1f5f9{% endif %}; background: {% if solution == best_solution %}#f0fdf4{% else %}#fff{% endif %}; transition: transform 0.2s;">
+                    {% if solution == best_solution %}
+                    <div style="position: absolute; top: -12px; right: 24px; background: var(--success-color); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase;">
+                        🏆 Most Voted Solution
+                    </div>
+                    {% endif %}
+
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <img src="https://ui-avatars.com/api/?name={{ solution.user.full_name }}&background=random" class="avatar" style="width: 28px; height: 28px;">
+                            <span style="font-weight: 700; font-size: 14px;">{{ solution.user.full_name }}</span>
+                            <span class="text-muted" style="font-size: 12px;">• {{ solution.created_at.strftime('%b %d, %H:%M') }}</span>
+                        </div>
+                        
+                        {% if solution.author_id == session['user_id'] and conflict.status != 'Resolved' %}
+                        <div style="display: flex; gap: 8px;">
+                            <button onclick="openEditSolutionModal({{ solution.id }}, '{{ solution.solution_text|replace("'", "\\'") }}')" style="background: none; color: var(--primary-color); font-size: 13px; font-weight: 600;">Edit</button>
+                            <form action="/conflict/solution/delete/{{ solution.id }}" method="POST" style="display: inline;" onsubmit="return confirm('Delete this solution?')">
+                                <button type="submit" style="background: none; color: var(--danger-color); font-size: 13px; font-weight: 600;">Delete</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <p style="font-size: 15px; line-height: 1.6; color: var(--text-main); margin-bottom: 20px;">{{ solution.solution_text }}</p>
+
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <a href="/conflict/solution/vote/{{ solution.id }}" class="vote-btn {% if session['user_id'] in solution.votes|map(attribute='user_id') %}active{% endif %}" style="padding: 6px 16px; font-size: 13px; text-decoration: none; display: flex; align-items: center; gap: 8px; border-radius: 8px; background: {% if session['user_id'] in solution.votes|map(attribute='user_id') %}var(--primary-color){% else %}#f1f5f9{% endif %}; color: {% if session['user_id'] in solution.votes|map(attribute='user_id') %}#fff{% else %}var(--text-main){% endif %}; border: none;">
+                            <i class="fa-solid fa-thumbs-up"></i>
+                            <span>Vote</span>
+                            <span style="background: rgba(0,0,0,0.1); padding: 2px 6px; border-radius: 4px; font-weight: 800;">{{ solution.votes|length }}</span>
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar: Comments & Activity -->
+    <div style="display: flex; flex-direction: column; gap: 32px;">
+        <!-- Comments Card -->
+        <div class="card" style="padding: 24px;">
+            <h4 style="font-size: 18px; margin-bottom: 20px;">Discussion</h4>
+            
+            <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; max-height: 400px; overflow-y: auto;">
+                {% if not conflict.comments %}
+                <p class="text-muted" style="font-size: 14px; text-align: center; padding: 20px;">No comments yet.</p>
+                {% endif %}
+
+                {% for comment in conflict.comments %}
+                <div style="background: #f8fafc; padding: 16px; border-radius: 12px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                        <span style="font-weight: 700; font-size: 13px;">{{ comment.user.full_name }}</span>
+                        <span class="text-muted" style="font-size: 11px;">{{ comment.created_at.strftime('%b %d') }}</span>
+                    </div>
+                    <p style="font-size: 14px; line-height: 1.5; color: var(--text-main); margin-bottom: 8px;">{{ comment.content }}</p>
+                    
+                    {% if comment.user_id == session['user_id'] and conflict.status != 'Resolved' %}
+                    <div style="display: flex; gap: 8px; border-top: 1px solid #e2e8f0; padding-top: 8px;">
+                        <button onclick="openEditCommentModal({{ comment.id }}, '{{ comment.content|replace("'", "\\'") }}')" style="background: none; color: var(--primary-color); font-size: 11px; font-weight: 700;">EDIT</button>
+                        <form action="/conflict/comment/delete/{{ comment.id }}" method="POST" style="display: inline;" onsubmit="return confirm('Delete this comment?')">
+                            <button type="submit" style="background: none; color: var(--danger-color); font-size: 11px; font-weight: 700;">DELETE</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if conflict.status != 'Resolved' %}
+            <form action="/conflict/{{ conflict.id }}/comment/add" method="POST">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <textarea name="content" class="form-control" rows="2" placeholder="Write a comment..." required style="font-size: 14px;"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; font-size: 13px;">Post Comment</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Activity Card -->
+        <div class="card" style="padding: 24px;">
+            <h4 style="font-size: 18px; margin-bottom: 20px;">Activity Log</h4>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                {% for log in conflict.history|sort(attribute='created_at', reverse=True) %}
+                <div style="font-size: 12px; line-height: 1.4;">
+                    <span style="font-weight: 700; color: var(--text-main);">{{ log.user.full_name }}</span>
+                    <span class="text-muted">{{ log.action }}</span>
+                    <div class="text-muted" style="font-size: 10px; margin-top: 2px;">{{ log.created_at.strftime('%b %d, %H:%M') }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Solution Modal -->
+<div id="add-solution-modal" class="modal-overlay hidden">
+    <div class="card modal-content">
+        <button onclick="closeModal('add-solution-modal')" style="position: absolute; right: 20px; top: 20px; font-size: 20px; color: var(--text-muted); background: none;">&times;</button>
+        <h3 class="font-bold" style="margin-bottom: 24px;">Propose Solution</h3>
+        <form action="/conflict/{{ conflict.id }}/solution/add" method="POST">
+            <div class="form-group">
+                <label class="form-label">Solution Text</label>
+                <textarea name="solution_text" class="form-control" rows="5" placeholder="Explain your proposed solution..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 12px;">Submit Solution</button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Solution Modal -->
+<div id="edit-solution-modal" class="modal-overlay hidden">
+    <div class="card modal-content">
+        <button onclick="closeModal('edit-solution-modal')" style="position: absolute; right: 20px; top: 20px; font-size: 20px; color: var(--text-muted); background: none;">&times;</button>
+        <h3 class="font-bold" style="margin-bottom: 24px;">Edit Solution</h3>
+        <form id="edit-solution-form" action="" method="POST">
+            <div class="form-group">
+                <label class="form-label">Solution Text</label>
+                <textarea id="edit-solution-text" name="solution_text" class="form-control" rows="5" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 12px;">Update Solution</button>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Comment Modal -->
+<div id="edit-comment-modal" class="modal-overlay hidden">
+    <div class="card modal-content">
+        <button onclick="closeModal('edit-comment-modal')" style="position: absolute; right: 20px; top: 20px; font-size: 20px; color: var(--text-muted); background: none;">&times;</button>
+        <h3 class="font-bold" style="margin-bottom: 24px;">Edit Comment</h3>
+        <form id="edit-comment-form" action="" method="POST">
+            <div class="form-group">
+                <label class="form-label">Comment Content</label>
+                <textarea id="edit-comment-text" name="content" class="form-control" rows="3" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 12px;">Update Comment</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openEditSolutionModal(id, text) {
+        document.getElementById('edit-solution-form').action = '/conflict/solution/edit/' + id;
+        document.getElementById('edit-solution-text').value = text;
+        openModal('edit-solution-modal');
+    }
+
+    function openEditCommentModal(id, text) {
+        document.getElementById('edit-comment-form').action = '/conflict/comment/edit/' + id;
+        document.getElementById('edit-comment-text').value = text;
+        openModal('edit-comment-modal');
+    }
+</script>
+{% endblock %}

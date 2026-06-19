@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResolveX - {% block title %}{% endblock %}</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <i class="fa-solid fa-layer-group"></i>
+                <span>ResolveX</span>
+            </div>
+            <nav class="sidebar-menu">
+                <ul>
+                    <li>
+                        <a href="/dashboard" class="menu-item {% if request.path == '/dashboard' %}active{% endif %}">
+                            <i class="fa-solid fa-house-chimney"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/tasks" class="menu-item {% if request.path == '/tasks' %}active{% endif %}">
+                            <i class="fa-solid fa-square-check"></i>
+                            <span>Tasks</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/team" class="menu-item {% if request.path == '/team' %}active{% endif %}">
+                            <i class="fa-solid fa-user-group"></i>
+                            <span>Team</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/conflicts" class="menu-item {% if request.path == '/conflicts' %}active{% endif %}">
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                            <span>Conflicts</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+            <div style="padding: 32px 20px;">
+                <a href="/logout" class="menu-item" style="color: var(--danger-color); background: #fff1f2;">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    <span>Logout</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Wrapper -->
+        <div class="main-wrapper">
+            <!-- Header -->
+            <header class="header">
+                <div class="header-left">
+                    <h2 style="font-size: 28px; margin: 0;">{% block page_title %}{% endblock %}</h2>
+                </div>
+                <div class="header-right" style="display: flex; align-items: center; gap: 32px;">
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 14px;"></i>
+                        <input type="text" placeholder="Search projects..." class="form-control" style="padding-left: 48px; width: 320px; background: #f3f4f6; border: none; height: 48px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 16px; border-left: 1px solid var(--border-color); padding-left: 32px;">
+                        <a href="/profile" style="text-decoration: none; color: inherit; text-align: right;">
+                            <div style="font-weight: 800; font-size: 15px; color: var(--text-main);">{{ current_user.full_name if current_user else 'User' }}</div>
+                            <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">{{ current_user.role if current_user else 'Member' }}</div>
+                        </a>
+                        <a href="/profile">
+                            <img src="https://ui-avatars.com/api/?name={{ current_user.full_name if current_user else 'User' }}&background=2563eb&color=fff" alt="Avatar" class="avatar" style="width: 48px; height: 48px;">
+                        </a>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Page Content -->
+            <main class="page-content">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <!-- Global Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pages.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
